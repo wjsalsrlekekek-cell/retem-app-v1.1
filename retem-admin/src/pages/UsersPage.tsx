@@ -1,18 +1,26 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Search, BadgeCheck, Ban, Shield } from 'lucide-react';
-
-function getLS(key: string) {
-    try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch { return []; }
-}
-function setLS(key: string, data: any) { localStorage.setItem(key, JSON.stringify(data)); }
+import * as db from '../lib/db';
 
 export default function UsersPage() {
     const [search, setSearch] = useState('');
     const [filter, setFilter] = useState('all');
     const [refresh, setRefresh] = useState(0);
+    const [allUsers, setAllUsers] = useState<any[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        const load = async () => {
+            setLoading(true);
+            const data = await db.fetchAllUsers();
+            setAllUsers(data);
+            setLoading(false);
+        };
+        load();
+    }, [refresh]);
 
     const users = useMemo(() => {
-        let list = getLS('retem_users');
+        let list = allUsers;
         if (search) list = list.filter((u: any) =>
             u.fullName?.toLowerCase().includes(search.toLowerCase()) ||
             u.email?.toLowerCase().includes(search.toLowerCase())
@@ -21,17 +29,19 @@ export default function UsersPage() {
         if (filter === 'unverified') list = list.filter((u: any) => !u.verified);
         if (filter === 'inactive') list = list.filter((u: any) => !u.isActive);
         return list;
-    }, [search, filter, refresh]);
+    }, [search, filter, allUsers]);
 
-    const toggleActive = (userId: string) => {
-        const all = getLS('retem_users');
-        const idx = all.findIndex((u: any) => u.id === userId);
-        if (idx >= 0) {
-            all[idx].isActive = !all[idx].isActive;
-            setLS('retem_users', all);
+    const toggleActive = async (userId: string, currentStatus: boolean) => {
+        try {
+            await db.updateUserDoc(userId, { isActive: !currentStatus });
             setRefresh(r => r + 1);
+        } catch (error) {
+            console.error("Failed to update user status", error);
+            alert("Failed to update user status");
         }
     };
+
+    if (loading) return <div>Loading users...</div>;
 
     return (
         <div>
@@ -49,7 +59,7 @@ export default function UsersPage() {
                     <div className="filter-tabs">
                         {['all', 'verified', 'unverified', 'inactive'].map(f => (
                             <button key={f} className={`filter-tab ${filter === f ? 'active' : ''}`} onClick={() => setFilter(f)}>
-                                {f.charAt(0).toUpperCase() + f.slice(1)} {f === 'all' ? `(${getLS('retem_users').length})` : ''}
+                                {f.charAt(0).toUpperCase() + f.slice(1)} {f === 'all' ? `(${allUsers.length})` : ''}
                             </button>
                         ))}
                     </div>
@@ -97,7 +107,7 @@ export default function UsersPage() {
                                 <td>
                                     <button
                                         className={`btn btn-sm ${u.isActive ? 'btn-outline' : 'btn-primary'}`}
-                                        onClick={() => toggleActive(u.id)}
+                                        onClick={() => toggleActive(u.id, u.isActive)}
                                     >
                                         {u.isActive ? <><Ban size={13} /> Disable</> : <><BadgeCheck size={13} /> Enable</>}
                                     </button>

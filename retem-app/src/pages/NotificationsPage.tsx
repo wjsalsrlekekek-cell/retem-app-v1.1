@@ -1,9 +1,9 @@
-import React, { useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Bell, MessageCircle, Heart, Tag, Star, AlertCircle, Package } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
-import * as storage from '../lib/storage';
+import * as db from '../lib/db';
 
 function timeAgo(dateStr: string): string {
     const diff = Date.now() - new Date(dateStr).getTime();
@@ -28,14 +28,30 @@ export default function NotificationsPage() {
     const { user } = useAuth();
     const { t } = useLanguage();
     const navigate = useNavigate();
+    const [notifications, setNotifications] = useState<any[]>([]);
+    const [loading, setLoading] = useState(true);
 
-    const notifications = useMemo(() => user ? storage.getUserNotifications(user.id) : [], [user]);
+    useEffect(() => {
+        if (!user) return;
+        const loadNotifs = async () => {
+            setLoading(true);
+            const data = await db.fetchNotifications(user.id);
+            setNotifications(data);
+            setLoading(false);
+        };
+        loadNotifs();
+    }, [user]);
 
-    const handleClick = (notif: typeof notifications[0]) => {
-        storage.markNotificationRead(notif.id);
+    const handleClick = async (notif: any) => {
+        if (!notif.isRead) {
+            await db.markNotificationRead(notif.id);
+            setNotifications(prev => prev.map(n => n.id === notif.id ? { ...n, isRead: true } : n));
+        }
+
         if (notif.type === 'message' || notif.type === 'offer') navigate(`/chat/${notif.relatedId}`);
         else if (notif.type === 'like' || notif.type === 'sold') navigate(`/product/${notif.relatedId}`);
     };
+
 
     return (
         <div className="app-container" style={{ minHeight: '100vh' }}>
@@ -45,7 +61,9 @@ export default function NotificationsPage() {
             </div>
 
             <div style={{ padding: 16 }}>
-                {notifications.length > 0 ? notifications.map(notif => {
+                {loading ? (
+                    <div style={{ display: 'flex', justifyContent: 'center', padding: 20 }}>{t('common.loading')}</div>
+                ) : notifications.length > 0 ? notifications.map(notif => {
                     const Icon = iconMap[notif.type] || Bell;
                     return (
                         <div

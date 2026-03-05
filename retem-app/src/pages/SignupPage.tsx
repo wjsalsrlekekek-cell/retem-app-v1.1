@@ -5,6 +5,14 @@ import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useToast } from '../contexts/ToastContext';
 
+interface SignupData {
+    email?: string;
+    password?: string;
+    confirmPassword?: string;
+    fullName?: string;
+    terms?: string;
+}
+
 export default function SignupPage() {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -13,6 +21,7 @@ export default function SignupPage() {
     const [terms, setTerms] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
+    const [generalError, setGeneralError] = useState<string | null>(null);
     const { signup } = useAuth();
     const { t } = useLanguage();
     const { showToast } = useToast();
@@ -26,18 +35,23 @@ export default function SignupPage() {
         if (!fullName.trim()) e.fullName = t('error.field_required');
         if (!terms) e.terms = t('error.terms_required');
         setErrors(e);
+        setGeneralError(null); // Clear general error on re-validation
         return Object.keys(e).length === 0;
     };
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!validate()) return;
-        const err = signup(email, password, fullName);
-        if (err) {
-            setErrors({ email: t(err) });
-        } else {
-            showToast(t('toast.signup_success'));
-            navigate('/verification');
+        try {
+            const err = await signup(email, password, fullName);
+            if (err) {
+                setGeneralError(t(err) || 'Signup failed');
+            } else {
+                showToast(t('toast.signup_success')); // Keep toast for success
+                navigate('/'); // Changed navigation to root
+            }
+        } catch (e) {
+            setGeneralError('Signup failed');
         }
     };
 

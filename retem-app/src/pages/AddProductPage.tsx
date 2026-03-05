@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useToast } from '../contexts/ToastContext';
 import * as storage from '../lib/storage';
+import * as db from '../lib/db';
 import { Category, Condition } from '../types';
 
 const categories: Category[] = ['Electronics', 'Fashion', 'Home & Living', 'Sports & Outdoors', 'Books & Media', 'Furniture', 'Toys & Games', 'Beauty & Health', 'Others'];
@@ -12,6 +13,7 @@ const conditions: Condition[] = ['New', 'Like New', 'Good', 'Fair', 'Poor'];
 
 export default function AddProductPage() {
     const [step, setStep] = useState(1);
+    const [isSubmitting, setIsSubmitting] = useState(false);
     const [title, setTitle] = useState('');
     const [category, setCategory] = useState<Category>('Electronics');
     const [price, setPrice] = useState('');
@@ -26,23 +28,18 @@ export default function AddProductPage() {
     const { showToast } = useToast();
     const navigate = useNavigate();
 
-    const handleAddImage = () => {
-        if (images.length >= 10) return;
-        const placeholders = [
-            'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400',
-            'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400',
-            'https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?w=400',
-        ];
-        setImages([...images, placeholders[images.length % placeholders.length]]);
-    };
 
-    const handlePublish = () => {
+
+
+
+    const handlePublish = async () => {
         if (!user) return;
         if (!title || title.length < 5) { showToast('Title must be at least 5 characters', 'error'); return; }
         if (!price || parseInt(price) <= 0) { showToast('Price must be greater than 0', 'error'); return; }
         if (!description || description.length < 10) { showToast('Description must be at least 10 characters', 'error'); return; }
         if (!directDeal && !parcelService) { showToast('Please select at least one deal type', 'error'); return; }
 
+        setIsSubmitting(true);
         const dealTypes: string[] = [];
         if (directDeal) dealTypes.push('direct');
         if (parcelService) dealTypes.push('parcel');
@@ -50,7 +47,7 @@ export default function AddProductPage() {
         const finalImages = images.length > 0 ? images : ['https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400'];
 
         const product = {
-            id: storage.uuid(),
+            id: crypto.randomUUID(), // Use standard UUID or firestore auto-id? keeping uuid for now
             sellerId: user.id,
             title,
             description,
@@ -67,9 +64,16 @@ export default function AddProductPage() {
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
         };
-        storage.addProduct(product);
-        showToast(t('toast.product_published'));
-        navigate(`/product/${product.id}`);
+
+        try {
+            await db.createProductDoc(product);
+            showToast(t('toast.product_published'));
+            navigate(`/product/${product.id}`);
+        } catch (error) {
+            console.error("Failed to publish product:", error);
+            showToast("Failed to publish product", 'error');
+            setIsSubmitting(false);
+        }
     };
 
     return (
@@ -102,10 +106,44 @@ export default function AddProductPage() {
                                 </div>
                             ))}
                             {images.length < 10 && (
-                                <button onClick={handleAddImage} style={{ aspectRatio: '1', borderRadius: 12, border: '2px dashed #d1fae5', background: '#f0fdf4', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-                                    <Camera size={24} color="#10b981" />
-                                    <span style={{ fontSize: 11, color: '#059669' }}>{images.length}/10</span>
-                                </button>
+                                <>
+                                    <input
+                                        type="file"
+                                        id="image-upload"
+                                        accept="image/*"
+                                        multiple
+                                        style={{ display: 'none' }}
+                                        onChange={async (e) => {
+                                            if (e.target.files && e.target.files.length > 0) {
+                                                setIsSubmitting(true); // Reuse submitting state for loading indicator
+                                                try {
+                                                    const newImages: string[] = [];
+                                                    for (let i = 0; i < e.target.files.length; i++) {
+                                                        if (images.length + newImages.length >= 10) break;
+                                                        const url = await db.uploadImage(e.target.files[i]);
+                                                        newImages.push(url);
+                                                    }
+                                                    setImages([...images, ...newImages]);
+                                                } catch (error) {
+                                                    showToast('Failed to upload image', 'error');
+                                                } finally {
+                                                    setIsSubmitting(false);
+                                                }
+                                            }
+                                        }}
+                                    />
+                                    <label
+                                        htmlFor="image-upload"
+                                        style={{
+                                            aspectRatio: '1', borderRadius: 12, border: '2px dashed #d1fae5',
+                                            background: '#f0fdf4', cursor: 'pointer', display: 'flex', flexDirection: 'column',
+                                            alignItems: 'center', justifyContent: 'center', gap: 4
+                                        }}
+                                    >
+                                        <Camera size={24} color="#10b981" />
+                                        <span style={{ fontSize: 11, color: '#059669' }}>{images.length}/10</span>
+                                    </label>
+                                </>
                             )}
                         </div>
                         <p style={{ fontSize: 12, color: '#94a3b8' }}>{t('product.add.photo_limit')}</p>
@@ -178,7 +216,9 @@ export default function AddProductPage() {
                 {step < 3 ? (
                     <button className="btn-primary" onClick={() => setStep(step + 1)}>{t('product.add.next')}</button>
                 ) : (
-                    <button className="btn-primary" onClick={handlePublish}>{t('product.add.publish')}</button>
+                    <button className="btn-primary" onClick={handlePublish} disabled={isSubmitting}>
+                        {isSubmitting ? 'Publishing...' : t('product.add.publish')}
+                    </button>
                 )}
             </div>
         </div>

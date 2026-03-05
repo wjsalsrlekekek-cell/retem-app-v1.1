@@ -144,7 +144,6 @@ export default function TrustScorePage() {
                     </h3>
                     <div className="card" style={{ padding: 0, overflow: 'hidden', marginBottom: 24 }}>
                         {tips.map((tip, i) => {
-                            const Icon = tip.icon;
                             return (
                                 <div key={i} style={{
                                     display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px',

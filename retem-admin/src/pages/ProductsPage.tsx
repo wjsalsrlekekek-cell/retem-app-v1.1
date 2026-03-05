@@ -1,34 +1,47 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Search, Trash2, Eye, EyeOff } from 'lucide-react';
-
-function getLS(key: string) {
-    try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch { return []; }
-}
-function setLS(key: string, data: any) { localStorage.setItem(key, JSON.stringify(data)); }
+import * as db from '../lib/db';
 
 export default function ProductsPage() {
     const [search, setSearch] = useState('');
     const [filter, setFilter] = useState('all');
     const [refresh, setRefresh] = useState(0);
+    const [allProducts, setAllProducts] = useState<any[]>([]);
+    const [allUsers, setAllUsers] = useState<any[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        const load = async () => {
+            setLoading(true);
+            const [pData, uData] = await Promise.all([
+                db.fetchAllProducts(),
+                db.fetchAllUsers()
+            ]);
+            setAllProducts(pData);
+            setAllUsers(uData);
+            setLoading(false);
+        };
+        load();
+    }, [refresh]);
 
     const products = useMemo(() => {
-        let list = getLS('retem_products');
-        const users = getLS('retem_users');
+        let list = allProducts;
+        const users = allUsers;
         list = list.map((p: any) => ({ ...p, seller: users.find((u: any) => u.id === p.sellerId) }));
         if (search) list = list.filter((p: any) =>
             p.title?.toLowerCase().includes(search.toLowerCase())
         );
         if (filter !== 'all') list = list.filter((p: any) => p.status === filter);
         return list;
-    }, [search, filter, refresh]);
+    }, [search, filter, allProducts, allUsers]);
 
-    const updateStatus = (productId: string, newStatus: string) => {
-        const all = getLS('retem_products');
-        const idx = all.findIndex((p: any) => p.id === productId);
-        if (idx >= 0) {
-            all[idx].status = newStatus;
-            setLS('retem_products', all);
+    const updateStatus = async (productId: string, newStatus: string) => {
+        try {
+            await db.updateProductDoc(productId, { status: newStatus });
             setRefresh(r => r + 1);
+        } catch (error) {
+            console.error("Failed to update product status", error);
+            alert("Failed to update product status");
         }
     };
 
@@ -36,6 +49,8 @@ export default function ProductsPage() {
         const map: any = { active: 'badge-green', reserved: 'badge-yellow', sold: 'badge-blue', deleted: 'badge-red' };
         return <span className={`badge ${map[status] || 'badge-gray'}`}>{status}</span>;
     };
+
+    if (loading) return <div>Loading products...</div>;
 
     return (
         <div>

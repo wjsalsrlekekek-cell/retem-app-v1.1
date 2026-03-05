@@ -172,12 +172,12 @@ export default function MyListingsPage() {
                                     {menuOpen === product.id && (
                                         <div style={{
                                             position: 'absolute', top: 36, right: 8, background: 'white', borderRadius: 12,
-                                            boxShadow: '0 4px 20px rgba(0,0,0,0.15)', overflow: 'hidden', zIndex: 10, minWidth: 160,
+                                            boxShadow: '0 4px 20px rgba(0,0,0,0.15)', overflow: 'hidden', zIndex: 10, minWidth: 'max-content',
                                         }}>
                                             {product.status === 'active' && (
                                                 <button
                                                     onClick={(e) => { e.stopPropagation(); handleMarkSold(product.id); }}
-                                                    style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 500, color: '#059669', borderBottom: '1px solid #f1f5f9' }}
+                                                    style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 500, color: '#059669', borderBottom: '1px solid #f1f5f9', whiteSpace: 'nowrap' }}
                                                 >
                                                     <CheckCircle size={16} /> {t('mylistings.mark_sold')}
                                                 </button>
@@ -185,14 +185,14 @@ export default function MyListingsPage() {
                                             {product.status === 'sold' && (
                                                 <button
                                                     onClick={(e) => { e.stopPropagation(); handleReactivate(product.id); }}
-                                                    style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 500, color: '#2563eb', borderBottom: '1px solid #f1f5f9' }}
+                                                    style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 500, color: '#2563eb', borderBottom: '1px solid #f1f5f9', whiteSpace: 'nowrap' }}
                                                 >
                                                     <Package size={16} /> {t('mylistings.reactivate')}
                                                 </button>
                                             )}
                                             <button
                                                 onClick={(e) => { e.stopPropagation(); handleDelete(product.id); }}
-                                                style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 500, color: '#ef4444' }}
+                                                style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 500, color: '#ef4444', whiteSpace: 'nowrap' }}
                                             >
                                                 <Trash2 size={16} /> {t('common.delete')}
                                             </button>
@@ -205,6 +205,6 @@ export default function MyListingsPage() {
                 </div>
             </div>
             <BottomNav />
-        </div>
+        </div >
     );
 }

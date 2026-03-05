@@ -1,33 +1,46 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Check, X, Flag, AlertTriangle } from 'lucide-react';
-
-function getLS(key: string) {
-    try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch { return []; }
-}
-function setLS(key: string, data: any) { localStorage.setItem(key, JSON.stringify(data)); }
+import * as db from '../lib/db';
 
 export default function ReportsPage() {
     const [filter, setFilter] = useState('all');
     const [refresh, setRefresh] = useState(0);
+    const [allReports, setAllReports] = useState<any[]>([]);
+    const [allUsers, setAllUsers] = useState<any[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        const load = async () => {
+            setLoading(true);
+            const [reportsData, usersData] = await Promise.all([
+                db.fetchAllReports(),
+                db.fetchAllUsers()
+            ]);
+            setAllReports(reportsData);
+            setAllUsers(usersData);
+            setLoading(false);
+        };
+        load();
+    }, [refresh]);
 
     const reports = useMemo(() => {
-        let list = getLS('retem_reports');
-        const users = getLS('retem_users');
+        let list = allReports;
+        const users = allUsers;
         list = list.map((r: any) => ({
             ...r,
             reporter: users.find((u: any) => u.id === r.reporterId),
         }));
         if (filter !== 'all') list = list.filter((r: any) => r.status === filter);
         return list.reverse();
-    }, [filter, refresh]);
+    }, [filter, refresh, allReports, allUsers]);
 
-    const handleAction = (reportId: string, action: 'resolved' | 'dismissed') => {
-        const all = getLS('retem_reports');
-        const idx = all.findIndex((r: any) => r.id === reportId);
-        if (idx >= 0) {
-            all[idx].status = action;
-            setLS('retem_reports', all);
+    const handleAction = async (reportId: string, action: 'resolved' | 'dismissed') => {
+        try {
+            await db.updateReportDoc(reportId, { status: action });
             setRefresh(r => r + 1);
+        } catch (error) {
+            console.error("Failed to update report status", error);
+            alert("Failed to update report status");
         }
     };
 
@@ -57,15 +70,17 @@ export default function ReportsPage() {
         catch { return d; }
     };
 
+    if (loading) return <div>Loading reports...</div>;
+
     return (
         <div>
             <div className="page-header">
                 <div className="flex items-center gap-3">
                     <h1>Reports</h1>
-                    {getLS('retem_reports').filter((r: any) => r.status === 'pending').length > 0 && (
+                    {allReports.filter((r: any) => r.status === 'pending').length > 0 && (
                         <span className="badge badge-red" style={{ fontSize: 12, padding: '4px 12px' }}>
                             <AlertTriangle size={13} style={{ marginRight: 4 }} />
-                            {getLS('retem_reports').filter((r: any) => r.status === 'pending').length} Pending
+                            {allReports.filter((r: any) => r.status === 'pending').length} Pending
                         </span>
                     )}
                 </div>

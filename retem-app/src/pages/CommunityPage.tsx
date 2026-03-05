@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Edit3, Heart, MessageCircle, ThumbsUp, Globe, ImagePlus, X } from 'lucide-react';
+import { MessageSquare, Image as ImageIcon, Send, X, Edit3, Heart, ThumbsUp, Globe, ImagePlus, MessageCircle } from 'lucide-react';
 import Header from '../components/layout/Header';
 import BottomNav from '../components/layout/BottomNav';
 import { useAuth } from '../contexts/AuthContext';
@@ -12,10 +12,10 @@ import { translatePost, translateComment } from '../lib/translate';
 function timeAgo(dateStr: string): string {
     const diff = Date.now() - new Date(dateStr).getTime();
     const mins = Math.floor(diff / 60000);
-    if (mins < 60) return `${mins}m`;
+    if (mins < 60) return `${mins} m`;
     const hrs = Math.floor(mins / 60);
-    if (hrs < 24) return `${hrs}h`;
-    return `${Math.floor(hrs / 24)}d`;
+    if (hrs < 24) return `${hrs} h`;
+    return `${Math.floor(hrs / 24)} d`;
 }
 
 export default function CommunityPage() {
@@ -269,7 +269,11 @@ export default function CommunityPage() {
                                 </button>
                                 <button onClick={() => {
                                     const newSet = new Set(expandedComments);
-                                    showComments ? newSet.delete(post.id) : newSet.add(post.id);
+                                    if (showComments) {
+                                        newSet.delete(post.id);
+                                    } else {
+                                        newSet.add(post.id);
+                                    }
                                     setExpandedComments(newSet);
                                 }} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 13, background: 'none', border: 'none', cursor: 'pointer', color: '#94a3b8' }}>
                                     <MessageCircle size={16} /> {post.commentsCount}

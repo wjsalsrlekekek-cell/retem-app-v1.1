@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Heart, HeartOff } from 'lucide-react';
+import { ArrowLeft, Heart } from 'lucide-react';
 import BottomNav from '../components/layout/BottomNav';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -16,7 +16,7 @@ export default function FavoritesPage() {
     const { t } = useLanguage();
     const { showToast } = useToast();
     const navigate = useNavigate();
-    const [, forceUpdate] = useState(0);
+    const [updateCount, setUpdateCount] = useState(0);
 
     const favoriteProducts = useMemo(() => {
         if (!user) return [];
@@ -24,14 +24,15 @@ export default function FavoritesPage() {
         return favs
             .map(f => storage.getProductById(f.productId))
             .filter((p): p is NonNullable<typeof p> => !!p && p.status !== 'deleted');
-    }, [user, forceUpdate]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [user, updateCount]);
 
     const handleRemoveFavorite = (productId: string, e: React.MouseEvent) => {
         e.stopPropagation();
         if (!user) return;
         storage.toggleFavorite(user.id, productId);
         showToast(t('toast.removed_favorite'));
-        forceUpdate(n => n + 1);
+        setUpdateCount(n => n + 1);
     };
 
     return (

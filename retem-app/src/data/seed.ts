@@ -121,8 +121,28 @@ const SAMPLE_NOTIFICATIONS: Notification[] = [
     { id: 'notif-3', userId: 'user-1', type: 'offer', title: 'James Lee made an offer', body: '₩1,100,000 for MacBook Pro 2023', relatedId: 'chat-1', isRead: false, createdAt: '2025-02-12T10:35:00Z' },
 ];
 
+const SEED_VERSION = 'v2'; // Increment when seed format changes
+
 export function seedData() {
-    if (storage.isSeeded()) return;
+    const currentVersion = localStorage.getItem('retem_seed_version');
+
+    if (storage.isSeeded() && currentVersion === SEED_VERSION) return;
+
+    // Seed 버전이 다르면 메시지 부분만 재마이그레이션
+    if (storage.isSeeded() && currentVersion !== SEED_VERSION) {
+        // 채팅별 키 방식으로 메시지 재저장
+        const chatIds = [...new Set(SAMPLE_MESSAGES.map(m => m.chatId))];
+        chatIds.forEach(chatId => {
+            const key = `retem_messages_${chatId}`;
+            if (!localStorage.getItem(key)) {
+                const chatMsgs = SAMPLE_MESSAGES.filter(m => m.chatId === chatId);
+                chatMsgs.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+                localStorage.setItem(key, JSON.stringify(chatMsgs));
+            }
+        });
+        localStorage.setItem('retem_seed_version', SEED_VERSION);
+        return;
+    }
 
     storage.setUsers(SAMPLE_USERS);
     storage.setProducts(SAMPLE_PRODUCTS);
@@ -132,8 +152,13 @@ export function seedData() {
     SAMPLE_CHATS.forEach(c => { if (!chats.find(ec => ec.id === c.id)) chats.push(c); });
     localStorage.setItem('retem_chats', JSON.stringify(chats));
 
-    // Set messages
-    localStorage.setItem('retem_messages', JSON.stringify(SAMPLE_MESSAGES));
+    // Set messages - 채팅별 키(retem_messages_{chatId})로 저장 (db.ts 방식과 통일)
+    const chatIds = [...new Set(SAMPLE_MESSAGES.map(m => m.chatId))];
+    chatIds.forEach(chatId => {
+        const chatMsgs = SAMPLE_MESSAGES.filter(m => m.chatId === chatId);
+        chatMsgs.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+        localStorage.setItem(`retem_messages_${chatId}`, JSON.stringify(chatMsgs));
+    });
 
     // Set reviews
     localStorage.setItem('retem_reviews', JSON.stringify(SAMPLE_REVIEWS));
@@ -148,4 +173,5 @@ export function seedData() {
     localStorage.setItem('retem_notifications', JSON.stringify(SAMPLE_NOTIFICATIONS));
 
     storage.markSeeded();
+    localStorage.setItem('retem_seed_version', SEED_VERSION);
 }

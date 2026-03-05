@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useToast } from '../contexts/ToastContext';
 import * as storage from '../lib/storage';
+import * as db from '../lib/db';
 import { translateProduct, translateReview } from '../lib/translate';
 import { Product, User, Review } from '../types';
 
@@ -29,22 +30,37 @@ export default function ProductDetailPage() {
     const navigate = useNavigate();
     const [product, setProduct] = useState<Product | null>(null);
     const [seller, setSeller] = useState<User | null>(null);
-    const [reviews, setReviews] = useState<Review[]>([]);
+    const [reviews, setReviews] = useState<Review[]>([]); // Reviews still local for now
     const [isLiked, setIsLiked] = useState(false);
     const [showOfferModal, setShowOfferModal] = useState(false);
     const [offerPrice, setOfferPrice] = useState('');
+    const [loading, setLoading] = useState(true);
 
     useEffect(() => {
         if (!id) return;
-        const p = storage.getProductById(id);
-        if (p) {
-            storage.updateProduct(id, { views: p.views + 1 });
-            setProduct({ ...p, views: p.views + 1 });
-            const s = storage.getUserById(p.sellerId);
-            if (s) setSeller(s);
-            setReviews(storage.getReviewsByUserId(p.sellerId).slice(0, 3));
-            if (user) setIsLiked(storage.isFavorite(user.id, id));
-        }
+        const loadData = async () => {
+            setLoading(true);
+            const p = await db.fetchProductById(id);
+            if (p) {
+                // Increment views
+                const newViews = p.views + 1;
+                db.updateProductDoc(p.id, { views: newViews }).catch(console.error);
+                setProduct({ ...p, views: newViews });
+
+                // Fetch seller
+                const s = await db.fetchUser(p.sellerId);
+                setSeller(s);
+
+                // Reviews (still local)
+                setReviews(storage.getReviewsByUserId(p.sellerId).slice(0, 3));
+
+                if (user) {
+                    setIsLiked(storage.isFavorite(user.id, p.id));
+                }
+            }
+            setLoading(false);
+        };
+        loadData();
     }, [id, user]);
 
     const handleLike = () => {
@@ -55,36 +71,37 @@ export default function ProductDetailPage() {
         showToast(t(liked ? 'toast.added_favorite' : 'toast.removed_favorite'));
     };
 
-    const handleChat = () => {
+    const handleChat = async () => {
         if (!user || !product || !seller) return;
         if (user.id === seller.id) { showToast('You cannot chat with yourself', 'error'); return; }
-        let chat = storage.getChatByParticipants(product.id, user.id, seller.id);
+        let chat = await db.fetchChatByParticipants(product.id, user.id, seller.id);
         if (!chat) {
-            chat = { id: storage.uuid(), productId: product.id, buyerId: user.id, sellerId: seller.id, lastMessage: null, lastMessageAt: null, unreadCountBuyer: 0, unreadCountSeller: 0, createdAt: new Date().toISOString() };
-            storage.addChat(chat);
+            chat = { id: crypto.randomUUID(), productId: product.id, buyerId: user.id, sellerId: seller.id, lastMessage: null, lastMessageAt: null, unreadCountBuyer: 0, unreadCountSeller: 0, createdAt: new Date().toISOString() };
+            await db.createChat(chat);
         }
         navigate(`/chat/${chat.id}`);
     };
 
-    const handleOffer = () => {
+    const handleOffer = async () => {
         if (!user || !product || !seller) return;
         const price = parseInt(offerPrice.replace(/,/g, ''));
         if (!price || price <= 0 || price >= product.price) { showToast('Invalid offer price', 'error'); return; }
-        let chat = storage.getChatByParticipants(product.id, user.id, seller.id);
+        let chat = await db.fetchChatByParticipants(product.id, user.id, seller.id);
         if (!chat) {
-            chat = { id: storage.uuid(), productId: product.id, buyerId: user.id, sellerId: seller.id, lastMessage: null, lastMessageAt: null, unreadCountBuyer: 0, unreadCountSeller: 0, createdAt: new Date().toISOString() };
-            storage.addChat(chat);
+            chat = { id: crypto.randomUUID(), productId: product.id, buyerId: user.id, sellerId: seller.id, lastMessage: null, lastMessageAt: null, unreadCountBuyer: 0, unreadCountSeller: 0, createdAt: new Date().toISOString() };
+            await db.createChat(chat);
         }
         const offerContent = JSON.stringify({ productId: product.id, originalPrice: product.price, offerPrice: price, status: 'pending' });
-        storage.addMessage({ id: storage.uuid(), chatId: chat.id, senderId: user.id, messageType: 'offer', content: offerContent, isRead: false, createdAt: new Date().toISOString() });
-        storage.updateChat(chat.id, { lastMessage: `Offer: ${formatPrice(price)}`, lastMessageAt: new Date().toISOString() });
+        const offerMsg = { id: crypto.randomUUID(), chatId: chat.id, senderId: user.id, messageType: 'offer' as const, content: offerContent, isRead: false, createdAt: new Date().toISOString() };
+        await db.sendMessage(chat.id, offerMsg, `Offer: ${formatPrice(price)}`);
         setShowOfferModal(false);
         setOfferPrice('');
         showToast(t('toast.offer_sent'));
         navigate(`/chat/${chat.id}`);
     };
 
-    if (!product) return <div className="app-container page-content" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{t('common.loading')}</div>;
+    if (loading) return <div className="app-container page-content" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{t('common.loading')}</div>;
+    if (!product) return <div className="app-container page-content" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>Product not found</div>;
 
     const avgRating = reviews.length > 0 ? (reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1) : '0';
 

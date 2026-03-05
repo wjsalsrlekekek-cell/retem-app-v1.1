@@ -1,39 +1,66 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Check, X, Clock, FileText, Camera } from 'lucide-react';
-
-function getLS(key: string) {
-    try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch { return []; }
-}
-function setLS(key: string, data: any) { localStorage.setItem(key, JSON.stringify(data)); }
+import * as db from '../lib/db';
 
 export default function VerificationsPage() {
     const [filter, setFilter] = useState('all');
     const [refresh, setRefresh] = useState(0);
+    const [allVerifications, setAllVerifications] = useState<any[]>([]);
+    const [allUsers, setAllUsers] = useState<any[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        const load = async () => {
+            setLoading(true);
+            const [verifsData, usersData] = await Promise.all([
+                db.fetchAllVerifications(),
+                db.fetchAllUsers()
+            ]);
+            setAllVerifications(verifsData);
+            setAllUsers(usersData);
+            setLoading(false);
+        };
+        load();
+    }, [refresh]);
 
     const verifications = useMemo(() => {
-        let list = getLS('retem_verifications');
-        const users = getLS('retem_users');
+        let list = allVerifications;
+        const users = allUsers;
         list = list.map((v: any) => ({ ...v, user: users.find((u: any) => u.id === v.userId) }));
         if (filter !== 'all') list = list.filter((v: any) => v.status === filter);
         return list.reverse();
-    }, [filter, refresh]);
+    }, [filter, refresh, allVerifications, allUsers]);
 
-    const handleAction = (userId: string, action: 'approved' | 'rejected') => {
-        // Update verification
-        const verifs = getLS('retem_verifications');
-        const vidx = verifs.findIndex((v: any) => v.userId === userId);
-        if (vidx >= 0) { verifs[vidx].status = action; setLS('retem_verifications', verifs); }
+    const handleAction = async (userId: string, action: 'approved' | 'rejected') => {
+        try {
+            // Find verification doc id - in a real app, verification ID should be passed directly or found via query
+            const verification = allVerifications.find(v => v.userId === userId);
+            if (!verification) {
+                alert("Verification record not found");
+                return;
+            }
 
-        // Update user
-        const users = getLS('retem_users');
-        const uidx = users.findIndex((u: any) => u.id === userId);
-        if (uidx >= 0) {
-            users[uidx].verificationStatus = action;
-            users[uidx].verified = action === 'approved';
-            if (action === 'approved') users[uidx].trustScore = Math.max(users[uidx].trustScore, 50);
-            setLS('retem_users', users);
+            // Update verification
+            await db.updateVerificationDoc(verification.id, { status: action });
+
+            // Update user
+            const user = allUsers.find(u => u.id === userId);
+            if (user) {
+                const updates: any = {
+                    verificationStatus: action,
+                    verified: action === 'approved'
+                };
+                if (action === 'approved') {
+                    updates.trustScore = Math.max(user.trustScore || 0, 50);
+                }
+                await db.updateUserDoc(userId, updates);
+            }
+
+            setRefresh(r => r + 1);
+        } catch (error) {
+            console.error("Failed to update verification", error);
+            alert("Failed to update verification");
         }
-        setRefresh(r => r + 1);
     };
 
     const statusBadge = (status: string) => {
@@ -61,6 +88,8 @@ export default function VerificationsPage() {
         try { return new Date(d).toLocaleDateString('ko-KR', { year: 'numeric', month: 'short', day: 'numeric' }); }
         catch { return d; }
     };
+
+    if (loading) return <div>Loading verifications...</div>;
 
     return (
         <div>

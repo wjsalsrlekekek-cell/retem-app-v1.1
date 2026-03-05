@@ -1,0 +1,98 @@
+﻿
+> retem-app@0.0.0 lint
+> eslint .
+
+
+C:\Users\mkjeon\OneDrive\Desktop\??媛쒕컻\retem-app\src\components\ReportModal.tsx
+  42:31  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\mkjeon\OneDrive\Desktop\??媛쒕컻\retem-app\src\contexts\AuthContext.tsx
+  23:20  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\mkjeon\OneDrive\Desktop\??媛쒕컻\retem-app\src\contexts\AuthContext.tsx:23:20
+  21 |         if (userId) {
+  22 |             const u = storage.getUserById(userId);
+> 23 |             if (u) setUser(u);
+     |                    ^^^^^^^ Avoid calling setState() directly within an effect
+  24 |         }
+  25 |     }, []);
+  26 |  react-hooks/set-state-in-effect
+  55:31  error  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            @typescript-eslint/no-explicit-any
+  86:17  error  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      react-refresh/only-export-components
+
+C:\Users\mkjeon\OneDrive\Desktop\??媛쒕컻\retem-app\src\contexts\LanguageContext.tsx
+  31:17  error  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+C:\Users\mkjeon\OneDrive\Desktop\??媛쒕컻\retem-app\src\contexts\ToastContext.tsx
+  112:17  error  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+C:\Users\mkjeon\OneDrive\Desktop\??媛쒕컻\retem-app\src\pages\AddProductPage.tsx
+  63:37  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\mkjeon\OneDrive\Desktop\??媛쒕컻\retem-app\src\pages\ChatRoomPage.tsx
+   3:27  error    'Image' is defined but never used                                                                                                                            @typescript-eslint/no-unused-vars
+  54:8   warning  React Hook useEffect has missing dependencies: 'doTranslate', 'translating', 'translations', and 'user'. Either include them or remove the dependency array  react-hooks/exhaustive-deps
+  99:17  error    Empty block statement                                                                                                                                        no-empty
+
+C:\Users\mkjeon\OneDrive\Desktop\??媛쒕컻\retem-app\src\pages\CommunityPage.tsx
+    3:17  error    'Heart' is defined but never used                                                                                @typescript-eslint/no-unused-vars
+   25:11  error    'navigate' is assigned a value but never used                                                                    @typescript-eslint/no-unused-vars
+   37:9   warning  React Hook useMemo has an unnecessary dependency: 'showWrite'. Either exclude it or remove the dependency array  react-hooks/exhaustive-deps
+  272:37  error    Expected an assignment or function call and instead saw an expression                                            @typescript-eslint/no-unused-expressions
+
+C:\Users\mkjeon\OneDrive\Desktop\??媛쒕컻\retem-app\src\pages\FavoritesPage.tsx
+  27:8  warning  React Hook useMemo has an unnecessary dependency: 'updateCount'. Either exclude it or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\mkjeon\OneDrive\Desktop\??媛쒕컻\retem-app\src\pages\HomePage.tsx
+  11:52  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\mkjeon\OneDrive\Desktop\??媛쒕컻\retem-app\src\pages\MyListingsPage.tsx
+   9:10  error    'Product' is defined but never used                                                                                @typescript-eslint/no-unused-vars
+  37:8   warning  React Hook useMemo has an unnecessary dependency: 'forceUpdate'. Either exclude it or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\mkjeon\OneDrive\Desktop\??媛쒕컻\retem-app\src\pages\NotificationsPage.tsx
+  17:31  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\mkjeon\OneDrive\Desktop\??媛쒕컻\retem-app\src\pages\ProductDetailPage.tsx
+  42:13  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\mkjeon\OneDrive\Desktop\??媛쒕컻\retem-app\src\pages\ProductDetailPage.tsx:42:13
+  40 |         if (p) {
+  41 |             storage.updateProduct(id, { views: p.views + 1 });
+> 42 |             setProduct({ ...p, views: p.views + 1 });
+     |             ^^^^^^^^^^ Avoid calling setState() directly within an effect
+  43 |             const s = storage.getUserById(p.sellerId);
+  44 |             if (s) setSeller(s);
+  45 |             setReviews(storage.getReviewsByUserId(p.sellerId).slice(0, 3));  react-hooks/set-state-in-effect
+
+C:\Users\mkjeon\OneDrive\Desktop\??媛쒕컻\retem-app\src\pages\SettingsPage.tsx
+   69:60   error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   83:45   error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  144:55   error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  148:75   error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  149:106  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  154:78   error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  161:76   error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  169:63   error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  169:136  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\mkjeon\OneDrive\Desktop\??媛쒕컻\retem-app\src\pages\TrustScorePage.tsx
+  147:35  error  'Icon' is assigned a value but never used  @typescript-eslint/no-unused-vars
+
+C:\Users\mkjeon\OneDrive\Desktop\??媛쒕컻\retem-app\src\pages\VerificationPage.tsx
+  72:31  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+??31 problems (27 errors, 4 warnings)
+

@@ -1,10 +1,11 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Eye, Heart, MapPin, Clock, BadgeCheck, Globe } from 'lucide-react';
 import Header from '../components/layout/Header';
 import BottomNav from '../components/layout/BottomNav';
 import { useLanguage } from '../contexts/LanguageContext';
 import * as storage from '../lib/storage';
+import * as db from '../lib/db';
 import { translateProduct } from '../lib/translate';
 import { Category, Product } from '../types';
 
@@ -39,8 +40,20 @@ export default function HomePage() {
     const { t, language } = useLanguage();
     const navigate = useNavigate();
 
-    const products = useMemo(() => {
-        let items = storage.getProducts().filter(p => p.status === 'active');
+    const [products, setProducts] = useState<Product[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        const loadProducts = async () => {
+            const data = await db.fetchProducts();
+            setProducts(data);
+            setLoading(false);
+        };
+        loadProducts();
+    }, []);
+
+    const filteredAndSortedProducts = useMemo<Product[]>(() => {
+        let items = [...products].filter(p => p.status === 'active');
         if (selectedCategory !== 'All') items = items.filter(p => p.category === selectedCategory);
         if (searchQuery) {
             const q = searchQuery.toLowerCase();
@@ -53,10 +66,15 @@ export default function HomePage() {
             default: items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
         }
         return items;
-    }, [selectedCategory, sort, searchQuery]);
+    }, [products, selectedCategory, sort, searchQuery]);
 
     const ProductCard = ({ product }: { product: Product }) => {
-        const seller = storage.getUserById(product.sellerId);
+        const [seller, setSeller] = useState<any>(null);
+
+        useEffect(() => {
+            db.fetchUser(product.sellerId).then(setSeller);
+        }, [product.sellerId]);
+
         const translated = translateProduct(product.id, language);
         const displayTitle = translated?.title || product.title;
         return (
@@ -207,8 +225,8 @@ export default function HomePage() {
 
             {/* Product List */}
             <div className="page-content" style={{ padding: '8px 12px' }}>
-                {products.length > 0 ? (
-                    products.map(product => <ProductCard key={product.id} product={product} />)
+                {filteredAndSortedProducts.length > 0 ? (
+                    filteredAndSortedProducts.map(product => <ProductCard key={product.id} product={product} />)
                 ) : (
                     <div style={{ textAlign: 'center', padding: '60px 0', color: '#94a3b8' }}>
                         <p style={{ fontSize: 40, marginBottom: 8 }}>🔍</p>

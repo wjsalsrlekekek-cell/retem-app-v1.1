@@ -1,110 +1,66 @@
 import React from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { Home, Users, PlusCircle, MessageCircle, User } from 'lucide-react';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { Home, MessageSquare, User, FileText, Plus } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
 
-const navItems = [
-    { path: '/home', icon: Home, label: 'nav.home' },
-    { path: '/community', icon: Users, label: 'nav.community' },
-    { path: '/add-product', icon: PlusCircle, label: 'nav.add', isCenter: true },
-    { path: '/chat', icon: MessageCircle, label: 'nav.chat' },
-    { path: '/profile', icon: User, label: 'nav.profile' },
-];
-
 export default function BottomNav() {
-    const location = useLocation();
     const navigate = useNavigate();
+    const location = useLocation();
     const { t } = useLanguage();
 
-    const hiddenPaths = ['/language-select', '/signup', '/login', '/verification', '/onboarding'];
-    if (hiddenPaths.some(p => location.pathname.startsWith(p))) return null;
-    // Also hide in chat room
-    if (/^\/chat\//.test(location.pathname)) return null;
+    const tabs = [
+        { id: 'home', icon: Home, label: t('nav.home') || 'Home', path: '/' },
+        { id: 'community', icon: FileText, label: t('nav.community') || 'Community', path: '/community' },
+        { id: 'add', icon: Plus, label: t('nav.sell') || 'Sell', path: '/add-product', isSpecial: true },
+        { id: 'chat', icon: MessageSquare, label: t('nav.chat') || 'Chat', path: '/chat' },
+        { id: 'profile', icon: User, label: t('nav.profile') || 'My', path: '/profile' },
+    ];
 
     return (
-        <nav style={{
-            position: 'fixed',
-            bottom: 0,
-            left: '50%',
-            transform: 'translateX(-50%)',
-            width: '100%',
-            maxWidth: 430,
-            background: 'rgba(255,255,255,0.92)',
-            backdropFilter: 'blur(16px)',
-            WebkitBackdropFilter: 'blur(16px)',
-            borderTop: '1px solid rgba(226,232,240,0.6)',
-            display: 'flex',
-            justifyContent: 'space-around',
-            alignItems: 'center',
-            padding: '4px 0 6px',
-            paddingBottom: 'max(6px, env(safe-area-inset-bottom))',
-            zIndex: 100,
+        <div style={{
+            position: 'fixed', bottom: 0, left: 0, right: 0,
+            backgroundColor: 'white', borderTop: '1px solid #f1f5f9',
+            display: 'flex', justifyContent: 'space-around', alignItems: 'flex-end',
+            padding: '8px 0 12px',
+            zIndex: 1000, maxWidth: '430px', margin: '0 auto',
+            height: 70
         }}>
-            {navItems.map(item => {
-                const isActive = location.pathname === item.path;
-                const Icon = item.icon;
-                return (
-                    <button
-                        key={item.path}
-                        onClick={() => navigate(item.path)}
-                        style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            gap: 2,
-                            background: 'none',
-                            border: 'none',
-                            cursor: 'pointer',
-                            padding: '4px 14px',
-                            position: 'relative',
-                            transition: 'transform 0.15s',
-                        }}
-                    >
-                        {item.isCenter ? (
-                            <div style={{
-                                width: 44,
-                                height: 44,
-                                borderRadius: '50%',
-                                background: 'linear-gradient(135deg, #10b981, #059669)',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                marginTop: -16,
-                                boxShadow: '0 4px 14px rgba(16, 185, 129, 0.4)',
-                                transition: 'transform 0.15s, box-shadow 0.15s',
-                            }}>
-                                <Icon size={22} color="white" strokeWidth={2.2} />
-                            </div>
-                        ) : (
-                            <Icon
-                                size={21}
-                                color={isActive ? '#10b981' : '#94a3b8'}
-                                strokeWidth={isActive ? 2.3 : 1.8}
-                                style={{ transition: 'color 0.2s' }}
-                            />
-                        )}
-                        <span style={{
-                            fontSize: 10,
-                            fontWeight: isActive ? 700 : 400,
-                            color: isActive ? '#10b981' : '#94a3b8',
-                            letterSpacing: '-0.01em',
-                            transition: 'color 0.2s',
+            {tabs.map(tab => {
+                const Icon = tab.icon;
+                const isActive = location.pathname === tab.path || (tab.path !== '/' && location.pathname.startsWith(tab.path));
+
+                if (tab.isSpecial) {
+                    return (
+                        <button key={tab.id} onClick={() => navigate(tab.path)} style={{
+                            background: 'none', border: 'none', cursor: 'pointer',
+                            display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
+                            marginBottom: 12
                         }}>
-                            {t(item.label)}
-                        </span>
-                        {isActive && !item.isCenter && (
                             <div style={{
-                                position: 'absolute',
-                                top: -1,
-                                width: 4,
-                                height: 4,
-                                borderRadius: '50%',
-                                background: '#10b981',
-                            }} />
-                        )}
+                                width: 48, height: 48, borderRadius: '50%',
+                                background: '#10b981', boxShadow: '0 4px 12px rgba(16, 185, 129, 0.4)',
+                                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                transform: 'translateY(-20%)'
+                            }}>
+                                <Icon size={28} color="white" strokeWidth={2.5} />
+                            </div>
+                            <span style={{ fontSize: 10, fontWeight: 600, color: '#10b981' }}>{tab.label}</span>
+                        </button>
+                    );
+                }
+
+                return (
+                    <button key={tab.id} onClick={() => navigate(tab.path)} style={{
+                        background: 'none', border: 'none', display: 'flex', flexDirection: 'column',
+                        alignItems: 'center', gap: 4, cursor: 'pointer',
+                        color: isActive ? '#10b981' : '#94a3b8',
+                        width: 60
+                    }}>
+                        <Icon size={24} strokeWidth={isActive ? 2.5 : 2} />
+                        <span style={{ fontSize: 10, fontWeight: isActive ? 600 : 400 }}>{tab.label}</span>
                     </button>
                 );
             })}
-        </nav>
+        </div>
     );
 }

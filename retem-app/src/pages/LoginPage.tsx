@@ -15,14 +15,18 @@ export default function LoginPage() {
     const { showToast } = useToast();
     const navigate = useNavigate();
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        const err = login(email, password);
-        if (err) {
-            setError(t(err));
-        } else {
-            showToast(t('toast.login_success'));
-            navigate('/home');
+        try {
+            const err = await login(email, password);
+            if (err) {
+                setError(t(err) || 'Login failed');
+            } else {
+                showToast(t('toast.login_success'));
+                navigate('/home');
+            }
+        } catch (e) {
+            setError('Login failed');
         }
     };
 

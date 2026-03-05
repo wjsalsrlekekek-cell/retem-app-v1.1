@@ -29,6 +29,10 @@ export default function ReportModal({ isOpen, onClose, targetType, targetId }: R
 
     if (!isOpen || !user) return null;
 
+    const handleReasonChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        setReason(e.target.value);
+    };
+
     const handleSubmit = () => {
         if (!reason) {
             showToast(t('report.select_reason'));

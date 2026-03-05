@@ -323,8 +323,55 @@ function chatCacheKey(text: string, from: string, to: string): string {
     return `${from}|${to}|${text}`;
 }
 
+// ────────────────────────────────────────────────
+// 텍스트 문자 집합으로 소스 언어 감지
+// ────────────────────────────────────────────────
+
+/**
+ * 텍스트의 Unicode 문자 범위를 보고 언어를 추정합니다.
+ */
+function detectLang(text: string): string {
+    const cleaned = text.replace(/\s+/g, '');
+    if (!cleaned) return 'en';
+
+    let ko = 0, ja = 0, zh = 0, th = 0, ar = 0, latin = 0;
+
+    for (const ch of cleaned) {
+        const cp = ch.codePointAt(0) || 0;
+        if (cp >= 0xAC00 && cp <= 0xD7AF) ko++;       // 한글
+        else if (cp >= 0x3040 && cp <= 0x30FF) ja++;   // 히라가나/가타카나
+        else if (cp >= 0x4E00 && cp <= 0x9FFF) zh++;   // 한자(CJK)
+        else if (cp >= 0x0E00 && cp <= 0x0E7F) th++;   // 태국어
+        else if (cp >= 0x0600 && cp <= 0x06FF) ar++;   // 아랍어
+        else if (cp >= 0x0041 && cp <= 0x024F) latin++; // 라틴계 (영/베트남/필리핀/인도네시아 포함)
+    }
+
+    const total = cleaned.length;
+    if (ko / total > 0.2) return 'ko';
+    if (th / total > 0.2) return 'th';
+    if (ja / total > 0.2) return 'ja';
+    if (zh / total > 0.2) return 'zh-CN';
+    if (ar / total > 0.2) return 'ar';
+    return 'en'; // 라틴계는 영어로 기본 처리 (vi/tl/id 구분은 단순 감지로 어려움)
+}
+
+/** MyMemory API 에러 메시지 패턴 */
+const MYMEMORY_ERROR_PATTERNS = [
+    'INVALID LANGUAGE PAIR',
+    'MYMEMORY WARNING',
+    'PLEASE SELECT',
+    'NO CONTENT',
+    'QUERY IS TOO LONG',
+];
+
+function isApiError(text: string): boolean {
+    const upper = text.toUpperCase();
+    return MYMEMORY_ERROR_PATTERNS.some(p => upper.includes(p));
+}
+
 /**
  * Translate a chat message using MyMemory free translation API.
+ * - 소스 언어는 텍스트 문자 집합으로 자동 감지 ('auto' 전달 시)
  * - Returns original text if same language or on error.
  * - Caches results in-memory to avoid duplicate API calls.
  */
@@ -333,23 +380,32 @@ export async function translateChatMessage(
     fromLang: string,
     toLang: string,
 ): Promise<string> {
-    if (fromLang === toLang) return text;
     if (!text || text.trim().length === 0) return text;
 
-    const from = CHAT_LANG_CODES[fromLang] || fromLang;
     const to = CHAT_LANG_CODES[toLang] || toLang;
-    const key = chatCacheKey(text, from, to);
 
+    // 소스 언어 결정: 'auto'이면 텍스트로 감지, 아니면 지정값 사용
+    const detectedFrom = fromLang === 'auto' ? detectLang(text) : (CHAT_LANG_CODES[fromLang] || fromLang);
+
+    // 같은 언어면 번역 불필요
+    if (detectedFrom === to) return text;
+
+    const key = chatCacheKey(text, detectedFrom, to);
     if (chatTranslationCache.has(key)) return chatTranslationCache.get(key)!;
 
     try {
-        const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${from}|${to}`;
+        const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${detectedFrom}|${to}`;
         const res = await fetch(url);
-        if (!res.ok) throw new Error('API error');
+        if (!res.ok) return text;
         const data = await res.json();
-
         const translated = data?.responseData?.translatedText;
-        if (translated && translated.toUpperCase() !== text.toUpperCase()) {
+
+        if (
+            translated &&
+            translated !== text &&
+            translated.toUpperCase() !== text.toUpperCase() &&
+            !isApiError(translated)
+        ) {
             chatTranslationCache.set(key, translated);
             return translated;
         }

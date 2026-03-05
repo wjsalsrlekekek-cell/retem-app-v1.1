@@ -1,18 +1,31 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Search, Trash2, Eye, MessageSquare } from 'lucide-react';
-
-function getLS(key: string) {
-    try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch { return []; }
-}
-function setLS(key: string, data: any) { localStorage.setItem(key, JSON.stringify(data)); }
+import * as db from '../lib/db';
 
 export default function PostsPage() {
     const [search, setSearch] = useState('');
     const [refresh, setRefresh] = useState(0);
+    const [allPosts, setAllPosts] = useState<any[]>([]);
+    const [allUsers, setAllUsers] = useState<any[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        const load = async () => {
+            setLoading(true);
+            const [postsData, usersData] = await Promise.all([
+                db.fetchAllPosts(),
+                db.fetchAllUsers()
+            ]);
+            setAllPosts(postsData);
+            setAllUsers(usersData);
+            setLoading(false);
+        };
+        load();
+    }, [refresh]);
 
     const posts = useMemo(() => {
-        let list = getLS('retem_posts');
-        const users = getLS('retem_users');
+        let list = allPosts;
+        const users = allUsers;
         list = list.map((p: any) => ({
             ...p,
             author: users.find((u: any) => u.id === p.authorId),
@@ -21,23 +34,25 @@ export default function PostsPage() {
             p.content?.toLowerCase().includes(search.toLowerCase())
         );
         return list.reverse();
-    }, [search, refresh]);
+    }, [search, refresh, allPosts, allUsers]);
 
-    const deletePost = (postId: string) => {
-        const all = getLS('retem_posts');
-        const filtered = all.filter((p: any) => p.id !== postId);
-        setLS('retem_posts', filtered);
-        // Also delete comments
-        const comments = getLS('retem_comments');
-        const filteredComments = comments.filter((c: any) => c.postId !== postId);
-        setLS('retem_comments', filteredComments);
-        setRefresh(r => r + 1);
+    const deletePost = async (postId: string) => {
+        if (!confirm("Are you sure you want to delete this post?")) return;
+        try {
+            await db.deletePostDoc(postId);
+            setRefresh(r => r + 1);
+        } catch (error) {
+            console.error("Failed to delete post", error);
+            alert("Failed to delete post");
+        }
     };
 
     const formatDate = (d: string) => {
         try { return new Date(d).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); }
         catch { return d; }
     };
+
+    if (loading) return <div>Loading posts...</div>;
 
     return (
         <div>

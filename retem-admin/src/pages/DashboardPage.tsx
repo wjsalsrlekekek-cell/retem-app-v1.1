@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { Users, Package, MessageSquare, Flag, ShieldCheck, Activity } from 'lucide-react';
 import {
     AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell,
@@ -6,20 +6,9 @@ import {
     LineChart, Line,
     XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts';
+import * as db from '../lib/db';
 
-function getLS(key: string) {
-    try { return JSON.parse(localStorage.getItem(key) || '[]'); }
-    catch { return []; }
-}
-
-function generateWeeklyTrend(total: number, label: string) {
-    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    const base = Math.max(1, Math.floor(total / 7));
-    return days.map((day, i) => ({
-        name: day,
-        [label]: Math.max(0, base + Math.floor(Math.random() * base * 0.8 - base * 0.3) + (i > 4 ? Math.floor(base * 0.3) : 0)),
-    }));
-}
+// function getLS(key: string) { ... } // Removed
 
 const COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899'];
 const STATUS_COLORS = ['#10b981', '#f59e0b', '#3b82f6', '#ef4444', '#64748b'];
@@ -38,66 +27,85 @@ const AXIS = { fill: '#64748b', fontSize: 11 };
 const GRID = '#334155';
 
 export default function DashboardPage() {
-    const data = useMemo(() => {
-        const users = getLS('retem_users');
-        const products = getLS('retem_products');
-        const posts = getLS('retem_posts');
-        const reports = getLS('retem_reports');
-        const verifications = getLS('retem_verifications');
-        const reviews = getLS('retem_reviews');
+    const [data, setData] = React.useState<any>({
+        totalUsers: 0, activeUsers: 0, verifiedUsers: 0,
+        totalProducts: 0, activeProducts: 0, soldProducts: 0,
+        totalPosts: 0, totalReports: 0, pendingReports: 0,
+        pendingVerifications: 0, totalReviews: 0,
+        recentUsers: [], recentProducts: [],
+        categoryData: [], statusData: [], trustData: [], radarData: [], combinedTrend: []
+    });
+    const [loading, setLoading] = React.useState(true);
 
-        const categoryMap: Record<string, number> = {};
-        products.forEach((p: any) => { categoryMap[p.category || 'Other'] = (categoryMap[p.category || 'Other'] || 0) + 1; });
-        const categoryData = Object.entries(categoryMap).map(([name, value]) => ({ name, value }));
+    React.useEffect(() => {
+        const loadData = async () => {
+            setLoading(true);
+            const [users, products, posts, reports, verifications, reviews] = await Promise.all([
+                db.fetchAllUsers(),
+                db.fetchAllProducts(),
+                db.fetchAllPosts(),
+                db.fetchAllReports(),
+                db.fetchAllVerifications(),
+                db.fetchAllReviews()
+            ]);
 
-        const statusMap: Record<string, number> = {};
-        products.forEach((p: any) => { statusMap[p.status || 'unknown'] = (statusMap[p.status || 'unknown'] || 0) + 1; });
-        const statusData = Object.entries(statusMap).map(([name, value]) => ({ name, value }));
+            const categoryMap: Record<string, number> = {};
+            products.forEach((p: any) => { categoryMap[p.category || 'Other'] = (categoryMap[p.category || 'Other'] || 0) + 1; });
+            const categoryData = Object.entries(categoryMap).map(([name, value]) => ({ name, value }));
 
-        const trustRanges = [
-            { range: '0-20', min: 0, max: 20 }, { range: '21-40', min: 21, max: 40 },
-            { range: '41-60', min: 41, max: 60 }, { range: '61-80', min: 61, max: 80 },
-            { range: '81-100', min: 81, max: 100 },
-        ];
-        const trustData = trustRanges.map(r => ({
-            range: r.range,
-            count: users.filter((u: any) => u.trustScore >= r.min && u.trustScore <= r.max).length,
-        }));
+            const statusMap: Record<string, number> = {};
+            products.forEach((p: any) => { statusMap[p.status || 'unknown'] = (statusMap[p.status || 'unknown'] || 0) + 1; });
+            const statusData = Object.entries(statusMap).map(([name, value]) => ({ name, value }));
 
-        const radarData = [
-            { metric: 'Users', value: Math.min(100, users.length * 10) },
-            { metric: 'Products', value: Math.min(100, products.length * 5) },
-            { metric: 'Posts', value: Math.min(100, posts.length * 8) },
-            { metric: 'Reviews', value: Math.min(100, reviews.length * 12) },
-            { metric: 'Verified', value: users.length > 0 ? Math.round(users.filter((u: any) => u.verified).length / users.length * 100) : 0 },
-            { metric: 'Trust', value: users.length > 0 ? Math.round(users.reduce((s: number, u: any) => s + (u.trustScore || 0), 0) / users.length) : 0 },
-        ];
+            const trustRanges = [
+                { range: '0-20', min: 0, max: 20 }, { range: '21-40', min: 21, max: 40 },
+                { range: '41-60', min: 41, max: 60 }, { range: '61-80', min: 61, max: 80 },
+                { range: '81-100', min: 81, max: 100 },
+            ];
+            const trustData = trustRanges.map(r => ({
+                range: r.range,
+                count: users.filter((u: any) => u.trustScore >= r.min && u.trustScore <= r.max).length,
+            }));
 
-        // Combined trend for the hero chart
-        const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-        const uBase = Math.max(1, Math.floor(users.length / 7));
-        const pBase = Math.max(1, Math.floor(products.length / 7));
-        const combinedTrend = days.map((day, i) => ({
-            name: day,
-            users: Math.max(0, uBase + Math.floor(Math.random() * uBase * 0.6) + (i > 4 ? Math.floor(uBase * 0.2) : 0)),
-            products: Math.max(0, pBase + Math.floor(Math.random() * pBase * 0.6) + (i > 4 ? Math.floor(pBase * 0.2) : 0)),
-            posts: Math.max(0, Math.floor(posts.length / 7) + Math.floor(Math.random() * 3)),
-        }));
+            const radarData = [
+                { metric: 'Users', value: Math.min(100, users.length * 10) },
+                { metric: 'Products', value: Math.min(100, products.length * 5) },
+                { metric: 'Posts', value: Math.min(100, posts.length * 8) },
+                { metric: 'Reviews', value: Math.min(100, reviews.length * 12) },
+                { metric: 'Verified', value: users.length > 0 ? Math.round(users.filter((u: any) => u.verified).length / users.length * 100) : 0 },
+                { metric: 'Trust', value: users.length > 0 ? Math.round(users.reduce((s: number, u: any) => s + (u.trustScore || 0), 0) / users.length) : 0 },
+            ];
 
-        return {
-            totalUsers: users.length, activeUsers: users.filter((u: any) => u.isActive).length,
-            verifiedUsers: users.filter((u: any) => u.verified).length,
-            totalProducts: products.length, activeProducts: products.filter((p: any) => p.status === 'active').length,
-            soldProducts: products.filter((p: any) => p.status === 'sold').length,
-            totalPosts: posts.length, totalReports: reports.length,
-            pendingReports: reports.filter((r: any) => r.status === 'pending').length,
-            pendingVerifications: verifications.filter((v: any) => v.status === 'pending').length,
-            totalReviews: reviews.length,
-            recentUsers: users.slice(-5).reverse(),
-            recentProducts: products.slice(-5).reverse(),
-            categoryData, statusData, trustData, radarData, combinedTrend,
+            // Combined trend for the hero chart
+            const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+            const uBase = Math.max(1, Math.floor(users.length / 7));
+            const pBase = Math.max(1, Math.floor(products.length / 7));
+            const combinedTrend = days.map((day, i) => ({
+                name: day,
+                users: Math.max(0, uBase + Math.floor(Math.random() * uBase * 0.6) + (i > 4 ? Math.floor(uBase * 0.2) : 0)),
+                products: Math.max(0, pBase + Math.floor(Math.random() * pBase * 0.6) + (i > 4 ? Math.floor(pBase * 0.2) : 0)),
+                posts: Math.max(0, Math.floor(posts.length / 7) + Math.floor(Math.random() * 3)),
+            }));
+
+            setData({
+                totalUsers: users.length, activeUsers: users.filter((u: any) => u.isActive).length,
+                verifiedUsers: users.filter((u: any) => u.verified).length,
+                totalProducts: products.length, activeProducts: products.filter((p: any) => p.status === 'active').length,
+                soldProducts: products.filter((p: any) => p.status === 'sold').length,
+                totalPosts: posts.length, totalReports: reports.length,
+                pendingReports: reports.filter((r: any) => r.status === 'pending').length,
+                pendingVerifications: verifications.filter((v: any) => v.status === 'pending').length,
+                totalReviews: reviews.length,
+                recentUsers: users.slice(-5).reverse(),
+                recentProducts: products.slice(-5).reverse(),
+                categoryData, statusData, trustData, radarData, combinedTrend,
+            });
+            setLoading(false);
         };
+        loadData();
     }, []);
+
+    if (loading) return <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh' }}>Loading Dashboard...</div>;
 
     const stats = [
         { icon: Users, label: 'Total Users', value: data.totalUsers, sub: `${data.activeUsers} active`, color: '#3b82f6', bg: 'rgba(59,130,246,0.12)' },
@@ -184,7 +192,7 @@ export default function DashboardPage() {
                                     data={data.categoryData.length > 0 ? data.categoryData : [{ name: 'No Data', value: 1 }]}
                                     cx="50%" cy="50%" innerRadius={45} outerRadius={72}
                                     paddingAngle={3} dataKey="value"
-                                    label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                                    label={({ name, percent }: { name: string, percent: number }) => `${name} ${(percent * 100).toFixed(0)}%`}
                                     labelLine={{ stroke: '#475569', strokeWidth: 1 }}
                                     style={{ fontSize: 10 }}
                                 >
@@ -246,7 +254,7 @@ export default function DashboardPage() {
                                     data={data.statusData.length > 0 ? data.statusData : [{ name: 'No Data', value: 1 }]}
                                     cx="50%" cy="50%" innerRadius={38} outerRadius={62}
                                     paddingAngle={4} dataKey="value"
-                                    label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                                    label={({ name, percent }: { name: string, percent: number }) => `${name} ${(percent * 100).toFixed(0)}%`}
                                     labelLine={{ stroke: '#475569', strokeWidth: 1 }}
                                     style={{ fontSize: 10 }}
                                 >

@@ -60,14 +60,14 @@ export default function SettingsPage() {
         showToast(t('settings.password_changed'));
     };
 
-    const handleDeleteAccount = () => {
+    const handleDeleteAccount = async () => {
         if (!user) return;
         if (deleteConfirmText !== 'DELETE') {
             showToast(t('settings.type_delete'));
             return;
         }
         storage.updateUser(user.id, { isActive: false } as any);
-        logout();
+        await logout();
         navigate('/login');
     };
 
@@ -184,7 +184,7 @@ export default function SettingsPage() {
                         </h3>
                         <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
                             <div
-                                onClick={() => { logout(); navigate('/login'); }}
+                                onClick={async () => { await logout(); navigate('/login'); }}
                                 style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px', cursor: 'pointer', borderBottom: '1px solid #f1f5f9' }}
                             >
                                 <div style={{ width: 36, height: 36, borderRadius: 10, background: '#fef2f2', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>

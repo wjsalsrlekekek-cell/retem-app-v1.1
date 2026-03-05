@@ -41,7 +41,7 @@ export default function ProfilePage() {
         return { label: t('trust.level.fair'), color: '#d97706', bg: '#fef3c7' };
     }, [user, t]);
 
-    const handleLogout = () => { logout(); navigate('/login'); };
+    const handleLogout = async () => { await logout(); navigate('/login'); };
     const handleLanguageChange = (lang: string) => {
         setLanguage(lang as Language);
         showToast(t('toast.language_changed'), 'language', t('toast.content_translated'));

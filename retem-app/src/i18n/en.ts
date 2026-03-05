@@ -75,6 +75,7 @@ export const en = {
     'nav.home': 'Home',
     'nav.community': 'Community',
     'nav.add': 'Add',
+    'nav.sell': 'Sell',
     'nav.chat': 'Chat',
     'nav.profile': 'Profile',
 
